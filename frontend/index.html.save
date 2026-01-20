@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IBT Bridge: Eth -> Sui</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; background-color: #f0f2f5; padding: 50px; }
+        .card { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); max-width: 400px; margin: 0 auto; }
+        h1 { color: #333; }
+        input { padding: 10px; width: 80%; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; }
+        button { background-color: #4CAF50; color: white; padding: 15px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; width: 100%; }
+        button:hover { background-color: #45a049; }
+        #status { margin-top: 20px; font-weight: bold; color: #666; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+</head>
+<body>
+
+    <div class="card">
+        <h1>🌉 IBT Bridge</h1>
+        <p>Transfer your tokens from Ethereum to Sui</p>
+        
+        <div id="connectSection">
+            <button onclick="connectWallet()">🦊 Connect MetaMask</button>
+        </div>
+
+        <div id="transferSection" style="display:none;">
+            <p>Connected Account: <span id="userAddress">...</span></p>
+            <input type="number" id="amount" placeholder="Amount to send" value="1">
+            <button onclick="sendTokens()">🚀 Send to Bridge</button>
+        </div>
+
+        <p id="status">Waiting for connection...</p>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        // Your Ethereum Contract Address (Check if this matches yours!)
+        const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3"; 
+        
+        const ABI = [
+            "function transfer(address to, uint256 amount) public returns (bool)"
+        ];
+
+        let provider, signer, contract;
+
+        async function connectWallet() {
+            if (window.ethereum) {
+                try {
+                    await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    provider = new ethers.providers.Web3Provider(window.ethereum);
+                    signer = provider.getSigner();
+                    const address = await signer.getAddress();
+                    
+                    document.getElementById('connectSection').style.display = 'none';
+                    document.getElementById('transferSection').style.display = 'block';
+                    document.getElementById('userAddress').innerText = address.substring(0,6) + "..." + address.substring(38);
+                    document.getElementById('status').innerText = "✅ Wallet Connected";
+                    
+                    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+                } catch (error) {
+                    console.error(error);
+                    document.getElementById('status').innerText = "❌ Connection Error";
+                }
+            } else {
+                alert("MetaMask is required!");
+            }
+        }
+
+        async function sendTokens() {
+            const amountInput = document.getElementById('amount').value;
+            document.getElementById('status').innerText = "⏳ Sending transaction...";
+
+            try {
+                // Convert amount to Wei (18 decimals)
+                const amountWei = ethers.utils.parseUnits(amountInput, 18);
+
+                // Safe address to avoid MetaMask warnings
+                const bridgeAddress = "0x1234567890123456789012345678901234567890";
+
+                const tx = await contract.transfer(bridgeAddress, amountWei);
+                await tx.wait();
+
+                document.getElementById('status').innerText = "🎉 Sent! Check your Backend terminal.";
+            } catch (error) {
+                console.error(error);
+                document.getElementById('status').innerText = "❌ Transaction Error: " + (error.reason || error.message);
+            }
+        }
+    </script>
+</body>
+</html>
